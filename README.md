@@ -110,6 +110,31 @@ Write:
 }
 ```
 
+### `record_quick_food(...)`
+
+Previews or records a one-off diary entry with custom nutrition values, for food
+that is not in the KT database (homemade or restaurant dishes, estimates). It
+mirrors the web app's quick add: `POST /user/foodstuff/add?format=json` with
+`guid: "0"` and inline values. Nothing is saved to the food database. All
+values are totals for the portion eaten, not per 100 g.
+
+```json
+{
+  "account": "personal",
+  "date": "2026-12-02",
+  "meal_type": "lunch",
+  "title": "Domáci guláš s knedľou",
+  "energy_kcal": 780,
+  "protein_g": 38,
+  "carbohydrate_g": 85,
+  "fat_g": 30,
+  "commit": true
+}
+```
+
+Optional nutrients: `protein_g`, `carbohydrate_g`, `fat_g`, `fiber_g`,
+`sugar_g`, `saturated_fat_g`, `salt_g`.
+
 ### `record_food_batch(account, date, items, commit=false)`
 
 Normalized payload suitable for Mealie/assistant workflows:

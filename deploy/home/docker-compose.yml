@@ -1,0 +1,15 @@
+services:
+  kt-mcp:
+    build:
+      context: ../..
+    image: kaloricke-tabulky-mcp:local
+    container_name: kt-mcp
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      KT_ACCOUNTS: personal
+      KT_DEFAULT_ACCOUNT: personal
+      MCP_HOST: 0.0.0.0
+      MCP_PORT: 8080
+    ports:
+      - "127.0.0.1:${KT_MCP_HOST_PORT:-8092}:8080"

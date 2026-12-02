@@ -282,6 +282,52 @@ class RecordRecipeServingRequest(StrictModel):
         return self
 
 
+class RecordQuickFoodRequest(StrictModel):
+    account: str = Field(min_length=1)
+    title: str = Field(min_length=1, max_length=200)
+    date: Date = Field(default_factory=Date.today)
+    meal_type: str | None = None
+    time: str | None = None
+    energy_kcal: float = Field(ge=0, le=20000)
+    protein_g: float | None = Field(default=None, ge=0, le=2000)
+    carbohydrate_g: float | None = Field(default=None, ge=0, le=2000)
+    fat_g: float | None = Field(default=None, ge=0, le=2000)
+    fiber_g: float | None = Field(default=None, ge=0, le=2000)
+    sugar_g: float | None = Field(default=None, ge=0, le=2000)
+    saturated_fat_g: float | None = Field(default=None, ge=0, le=2000)
+    salt_g: float | None = Field(default=None, ge=0, le=2000)
+    commit: bool = False
+
+    @field_validator("date", mode="before")
+    @classmethod
+    def _date(cls, value: str | Date | None) -> Date:
+        return parse_date(value)
+
+    @field_validator("time", mode="before")
+    @classmethod
+    def _time(cls, value: str | None) -> str | None:
+        return parse_time(value)
+
+    @field_validator("title")
+    @classmethod
+    def _title(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("title must not be blank")
+        return stripped
+
+    def nutrients(self) -> dict[str, float | None]:
+        return {
+            "protein": self.protein_g,
+            "carbohydrate": self.carbohydrate_g,
+            "fat": self.fat_g,
+            "fiber": self.fiber_g,
+            "sugar": self.sugar_g,
+            "saturatedFattyAcid": self.saturated_fat_g,
+            "salt": self.salt_g,
+        }
+
+
 class DiarySummaryRequest(StrictModel):
     account: str | None = None
     date: Date = Field(default_factory=Date.today)

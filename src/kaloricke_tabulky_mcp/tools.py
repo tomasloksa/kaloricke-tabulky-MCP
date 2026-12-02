@@ -20,6 +20,7 @@ from .models import (
     PrepareRecipeImportRequest,
     RecordFoodBatchRequest,
     RecordFoodRequest,
+    RecordQuickFoodRequest,
     RecordRecipeServingRequest,
     RecordWeightRequest,
     SearchFoodRequest,
@@ -145,6 +146,75 @@ def setup_tools(mcp: FastMCP, registry: AccountRegistry) -> None:
             if not request.commit:
                 return preview
             written = await client.record_resolved_food(resolved)
+            return {**preview, "status": "written", "written_record": written}
+        except (ValidationError, ValueError, KalorickeTabulkyError) as err:
+            return _error(err)
+
+    @mcp.tool()
+    async def record_quick_food(
+        account: str,
+        title: str,
+        energy_kcal: float,
+        date: str | None = None,
+        meal_type: str | None = None,
+        time: str | None = None,
+        protein_g: float | None = None,
+        carbohydrate_g: float | None = None,
+        fat_g: float | None = None,
+        fiber_g: float | None = None,
+        sugar_g: float | None = None,
+        saturated_fat_g: float | None = None,
+        salt_g: float | None = None,
+        commit: bool = False,
+    ) -> dict[str, Any]:
+        """Preview or record a one-off diary entry with custom nutrition values, for food not in the KT database (homemade or restaurant dishes, estimates).
+
+        All values are totals for the whole portion eaten, not per 100 g. Nothing is saved to the food database.
+        meal_type: breakfast, morning_snack, lunch, afternoon_snack, dinner, second_dinner (or 1-6).
+        Writes only with commit=true.
+        """
+        try:
+            request = RecordQuickFoodRequest(
+                account=account,
+                title=title,
+                energy_kcal=energy_kcal,
+                date=date,
+                meal_type=meal_type,
+                time=time,
+                protein_g=protein_g,
+                carbohydrate_g=carbohydrate_g,
+                fat_g=fat_g,
+                fiber_g=fiber_g,
+                sugar_g=sugar_g,
+                saturated_fat_g=saturated_fat_g,
+                salt_g=salt_g,
+                commit=commit,
+            )
+            client = registry.get_write_client(request.account)
+            payload = client.build_quick_food_payload(
+                title=request.title,
+                energy_kcal=request.energy_kcal,
+                nutrients=request.nutrients(),
+                target_date=request.date,
+                target_time=request.time,
+                meal_type=request.meal_type,
+            )
+            preview = {
+                "account": client.alias,
+                "mode": "commit" if request.commit else "preview",
+                "commit_required_for_write": True,
+                "title": payload["title"],
+                "date": payload["date"],
+                "time": payload["time"],
+                "meal_type": payload["diaryTimeGuid"],
+                "energy_kcal": payload["energy"],
+                "nutrients_g": {
+                    key: value for key, value in request.nutrients().items() if value is not None
+                },
+            }
+            if not request.commit:
+                return preview
+            written = await client.record_quick_food(payload)
             return {**preview, "status": "written", "written_record": written}
         except (ValidationError, ValueError, KalorickeTabulkyError) as err:
             return _error(err)

@@ -261,3 +261,66 @@ def test_apply_recipe_serving_selection_scales_portions() -> None:
     assert payload["selectedUnitMultiplier"] == 1
     assert payload["foodstuff"][0]["count"] == 25
     assert payload["foodstuff"][1]["count"] == 5
+
+
+def test_quick_food_payload_matches_browser_capture_shape() -> None:
+    from datetime import date
+
+    from kaloricke_tabulky_mcp.client import KalorickeTabulkyClient
+
+    payload = KalorickeTabulkyClient.build_quick_food_payload(
+        title="test",
+        energy_kcal=1,
+        nutrients={"protein": 1, "carbohydrate": None, "fat": 0.5},
+        target_date=date(2026, 12, 2),
+        meal_type="morning_snack",
+    )
+
+    assert payload["guid"] == "0"
+    assert payload["title"] == "test"
+    assert payload["diaryTimeGuid"] == "2"
+    assert payload["date"] == "02.12.2026"
+    assert payload["timeUser"] is False
+    assert payload["time"] is None
+    assert payload["energy"] == "1"
+    assert payload["energyUnit"] == "kcal"
+    assert payload["detailValues"] is True
+    assert payload["protein"] == "1"
+    assert payload["carbohydrate"] is None
+    assert payload["fat"] == "0.5"
+    assert payload["unitGuid"] is None
+    assert payload["multiplier"] is None
+
+
+def test_quick_food_payload_without_macros_and_with_time() -> None:
+    from datetime import date
+
+    from kaloricke_tabulky_mcp.client import KalorickeTabulkyClient
+
+    payload = KalorickeTabulkyClient.build_quick_food_payload(
+        title="Guláš",
+        energy_kcal=612.456,
+        nutrients={},
+        target_date=date(2026, 12, 2),
+        target_time="12:30",
+    )
+
+    assert payload["energy"] == "612.46"
+    assert payload["detailValues"] is False
+    assert payload["timeUser"] is True
+    assert payload["time"] == "12:30"
+    assert payload["diaryTimeGuid"] == "3"
+
+
+def test_quick_food_payload_rejects_unknown_nutrient() -> None:
+    from datetime import date
+
+    from kaloricke_tabulky_mcp.client import KalorickeTabulkyClient
+
+    with pytest.raises(KalorickeTabulkyError):
+        KalorickeTabulkyClient.build_quick_food_payload(
+            title="x",
+            energy_kcal=1,
+            nutrients={"caffeine": 1},
+            target_date=date(2026, 12, 2),
+        )

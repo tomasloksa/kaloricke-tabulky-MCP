@@ -5,6 +5,7 @@ from typing import Any
 
 import pytest
 
+from kaloricke_tabulky_mcp.client import KalorickeTabulkyClient
 from kaloricke_tabulky_mcp.tools import setup_tools
 
 
@@ -54,6 +55,12 @@ class FakeClient:
     async def record_resolved_food(self, resolved):
         self.write_calls += 1
         return {"message": "ok", "food_guid": resolved["food_guid"]}
+
+    build_quick_food_payload = staticmethod(KalorickeTabulkyClient.build_quick_food_payload)
+
+    async def record_quick_food(self, payload):
+        self.write_calls += 1
+        return {"message": "Potravina byla úspěšně zapsána", "title": payload["title"]}
 
     async def resolve_recipe_serving(self, **kwargs):
         return {
@@ -422,3 +429,60 @@ async def test_record_recipe_serving_commit_writes_once() -> None:
 
     assert result["status"] == "written"
     assert registry.client.write_calls == 1
+
+
+@pytest.mark.asyncio
+async def test_record_quick_food_without_commit_does_not_write() -> None:
+    mcp = FakeMCP()
+    registry = FakeRegistry()
+    setup_tools(mcp, registry)  # type: ignore[arg-type]
+
+    result = await mcp.tools["record_quick_food"](
+        account="personal",
+        title="Domáci guláš",
+        energy_kcal=650,
+        protein_g=35,
+        fat_g=30,
+        date="2026-12-02",
+        meal_type="lunch",
+    )
+
+    assert result["mode"] == "preview"
+    assert result["energy_kcal"] == "650"
+    assert result["meal_type"] == "3"
+    assert result["nutrients_g"] == {"protein": 35, "fat": 30}
+    assert registry.client.write_calls == 0
+
+
+@pytest.mark.asyncio
+async def test_record_quick_food_with_commit_writes_once() -> None:
+    mcp = FakeMCP()
+    registry = FakeRegistry()
+    setup_tools(mcp, registry)  # type: ignore[arg-type]
+
+    result = await mcp.tools["record_quick_food"](
+        account="personal",
+        title="Domáci guláš",
+        energy_kcal=650,
+        commit=True,
+    )
+
+    assert result["status"] == "written"
+    assert registry.client.write_calls == 1
+
+
+@pytest.mark.asyncio
+async def test_record_quick_food_rejects_negative_energy() -> None:
+    mcp = FakeMCP()
+    registry = FakeRegistry()
+    setup_tools(mcp, registry)  # type: ignore[arg-type]
+
+    result = await mcp.tools["record_quick_food"](
+        account="personal",
+        title="x",
+        energy_kcal=-5,
+        commit=True,
+    )
+
+    assert result["status"] == "error"
+    assert registry.client.write_calls == 0

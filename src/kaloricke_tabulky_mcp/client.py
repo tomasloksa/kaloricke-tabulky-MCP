@@ -45,6 +45,40 @@ USER_MEAL_PROBE_URLS = (
 
 SEARCH_KINDS = {"food": "foodstuff-meal", "drink": "drink"}
 
+QUICK_FOOD_NUTRIENT_FIELDS = (
+    "protein",
+    "carbohydrate",
+    "fat",
+    "fiber",
+    "sugar",
+    "saturatedFattyAcid",
+    "salt",
+)
+
+QUICK_FOOD_NULL_FIELDS = (
+    "url",
+    "diaryTimeOptions",
+    "multiplier",
+    "unitGuid",
+    "unitOptions",
+    "showUnits",
+    "mealGuid",
+    *QUICK_FOOD_NUTRIENT_FIELDS,
+    "transFattyAcid",
+    "monoSaturated",
+    "polySaturated",
+    "cholesterol",
+    "calcium",
+    "sodium",
+    "water",
+    "phe",
+    "alcohol",
+    "favorite",
+    "status",
+    "guidUserFrom",
+    "guidUserTo",
+)
+
 MEAL_TYPES = {
     "1": "1",
     "breakfast": "1",
@@ -518,6 +552,47 @@ class KalorickeTabulkyClient:
             "unit_guid": resolved.get("unit_guid"),
             "multiplier": resolved.get("multiplier"),
             "search_result": resolved.get("search_result"),
+        }
+
+    @staticmethod
+    def build_quick_food_payload(
+        *,
+        title: str,
+        energy_kcal: float,
+        nutrients: dict[str, float | None],
+        target_date: date,
+        target_time: str | None = None,
+        meal_type: str | None = None,
+    ) -> dict[str, Any]:
+        payload: dict[str, Any] = {key: None for key in QUICK_FOOD_NULL_FIELDS}
+        payload.update(
+            {
+                "guid": "0",
+                "title": title,
+                "diaryTimeGuid": _meal_type_id(meal_type) or _meal_type_from_time(target_time),
+                "date": KalorickeTabulkyClient._format_date(target_date),
+                "timeUser": target_time is not None,
+                "time": target_time,
+                "energy": _format_quick_food_number(energy_kcal),
+                "energyUnit": "kcal",
+                "detailValues": any(value is not None for value in nutrients.values()),
+            }
+        )
+        for field, value in nutrients.items():
+            if field not in QUICK_FOOD_NUTRIENT_FIELDS:
+                raise KalorickeTabulkyError(f"Unsupported quick food nutrient: {field}")
+            payload[field] = None if value is None else _format_quick_food_number(value)
+        return payload
+
+    async def record_quick_food(self, payload: dict[str, Any]) -> dict[str, Any]:
+        response = await self._request_with_reauth("POST", RECORD_FOOD_URL, json=payload)
+        return {
+            "message": response.get("message"),
+            "title": payload.get("title"),
+            "date": payload.get("date"),
+            "time": payload.get("time"),
+            "meal_type": payload.get("diaryTimeGuid"),
+            "energy_kcal": payload.get("energy"),
         }
 
     async def resolve_recipe_serving(
@@ -1425,6 +1500,10 @@ def _recipe_portions(servings: float | None) -> str:
     if numeric.is_integer():
         return str(int(numeric))
     return str(numeric)
+
+
+def _format_quick_food_number(value: float) -> str:
+    return f"{round(float(value), 2):g}"
 
 
 def _validate_amount(amount: float) -> None:
